@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>for you</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Quicksand:wght@400;500;600;700&display=swap');
+
+  :root{
+    --cream:#FBF1E8;
+    --blush:#E9C2C4;
+    --rose:#C97B84;
+    --plum:#4A3540;
+    --gold:#D8A857;
+    --mist:#F3E4DE;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+
+  html,body{
+    height:100%;
+    background: radial-gradient(circle at 50% 20%, var(--mist), var(--cream) 70%);
+    font-family:'Quicksand', sans-serif;
+    color:var(--plum);
+    overflow-x:hidden;
+  }
+
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:24px;
+    position:relative;
+  }
+
+  /* ambient floating hearts */
+  .ambient{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    overflow:hidden;
+    z-index:0;
+  }
+  .ambient span{
+    position:absolute;
+    bottom:-10%;
+    font-size:14px;
+    color:var(--blush);
+    opacity:0.5;
+    animation: drift linear infinite;
+  }
+  @keyframes drift{
+    0%{ transform:translateY(0) rotate(0deg); opacity:0;}
+    10%{opacity:0.6;}
+    90%{opacity:0.4;}
+    100%{ transform:translateY(-110vh) rotate(25deg); opacity:0;}
+  }
+
+  /* sound toggle */
+  .sound-toggle{
+    position:fixed;
+    top:18px;
+    right:18px;
+    width:42px;
+    height:42px;
+    border-radius:50%;
+    background:#fff;
+    border:1px solid #F1E2DA;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    font-size:17px;
+    box-shadow:0 6px 16px rgba(74,53,64,0.12);
+    z-index:10;
+    transition: transform 0.2s ease;
+  }
+  .sound-toggle:active{ transform:scale(0.92); }
+
+  .stage{
+    position:relative;
+    width:100%;
+    max-width:420px;
+    z-index:1;
+  }
+
+  /* ---------- ENVELOPE ---------- */
+  #envelopeScreen{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:22px;
+    text-align:center;
+  }
+
+  .envelope{
+    width:260px;
+    height:170px;
+    position:relative;
+    filter: drop-shadow(0 18px 30px rgba(74,53,64,0.18));
+  }
+
+  .envelope-body{
+    position:absolute;
+    inset:0;
+    background: linear-gradient(180deg, #fff 0%, var(--cream) 100%);
+    border-radius:10px;
+    border:1px solid #EAD7CE;
+  }
+
+  .envelope-flap{
+    position:absolute;
+    top:0; left:0; right:0;
+    height:0;
+    border-left:130px solid transparent;
+    border-right:130px solid transparent;
+    border-top:95px solid var(--blush);
+    transform-origin:top;
+    transition: transform 0.7s cubic-bezier(.6,-0.1,.3,1.4);
+    z-index:3;
+    filter: drop-shadow(0 2px 3px rgba(74,53,64,0.08));
+  }
+
+  .envelope.open .envelope-flap{
+    transform: rotateX(180deg);
+  }
+
+  .envelope-body::before{
+    content:'';
+    position:absolute;
+    left:0; right:0; bottom:0;
+    height:0;
+    border-left:130px solid transparent;
+    border-right:130px solid transparent;
+    border-bottom:70px solid rgba(201,123,132,0.18);
+    z-index:2;
+  }
+
+  .letter-peek{
+    position:absolute;
+    left:8px; right:8px;
+    top:12px;
+    height:120px;
+    background:#fff;
+    border-radius:6px;
+    z-index:0;
+    transform: translateY(30px);
+    opacity:0;
+    transition: transform 0.6s ease 0.15s, opacity 0.5s ease 0.15s;
+  }
+  .envelope.open .letter-peek{
+    transform: translateY(-16px);
+    opacity:1;
+  }
+
+  /* hold-to-open heart lock */
+  .heart-lock{
+    position:absolute;
+    top:82px;
+    left:50%;
+    transform:translate(-50%,-50%);
+    width:56px;
+    height:56px;
+    z-index:5;
+    cursor:pointer;
+    -webkit-tap-highlight-color: transparent;
+    user-select:none;
+    touch-action: manipulation;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  .envelope.open .heart-lock{
+    opacity:0;
+    transform:translate(-50%,-50%) scale(0.4);
+    pointer-events:none;
+  }
+  .heart-lock svg{ width:100%; height:100%; display:block; }
+  .lock-ring-bg{ fill:none; stroke:#F1DCD4; stroke-width:4; }
+  .lock-ring-progress{
+    fill:none;
+    stroke: var(--rose);
+    stroke-width:4;
+    stroke-linecap:round;
+    stroke-dasharray: 100.5;
+    stroke-dashoffset: 100.5;
+    transform-origin:center;
+    transform: rotate(-90deg);
+  }
+  .heart-lock.filling .lock-ring-progress{
+    transition: stroke-dashoffset linear;
+  }
+  .lock-heart{ transition: transform 0.15s ease; }
+  .heart-lock:active .lock-heart{ transform: scale(0.9); }
+
+  .envelope-label{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:15px;
+    color:var(--rose);
+    letter-spacing:0.5px;
+  }
+
+  .tap-hint{
+    font-size:12px;
+    color:#B79A8E;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    transition: opacity 0.3s ease;
+  }
+
+  /* ---------- LETTER SCREEN ---------- */
+  #letterScreen{
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    gap:26px;
+    text-align:center;
+  }
+
+  .letter-card{
+    background:#fff;
+    border-radius:14px;
+    padding:40px 32px 34px;
+    box-shadow:0 20px 45px rgba(74,53,64,0.14);
+    position:relative;
+    opacity:0;
+    transform:translateY(18px);
+    animation: riseIn 0.8s ease forwards;
+    border:1px solid #F1E2DA;
+  }
+  @keyframes riseIn{
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  .letter-card::before{
+    content:'♡';
+    display:block;
+    color:var(--blush);
+    font-size:22px;
+    margin-bottom:14px;
+  }
+
+  .letter-text{
+    font-family:'Cormorant Garamond', serif;
+    font-size:22px;
+    line-height:1.7;
+    color:var(--plum);
+    font-weight:500;
+    min-height:170px;
+    text-align:left;
+  }
+
+  .letter-text .accent{
+    color:var(--rose);
+    font-style:italic;
+  }
+
+  .word{
+    opacity:0;
+    filter: blur(2px);
+    display:inline-block;
+    margin-right:0.28em;
+    animation: wordIn 0.5s ease forwards;
+  }
+  @keyframes wordIn{
+    to{ opacity:1; filter:blur(0); }
+  }
+
+  .next-btn{
+    margin-top:10px;
+    background:var(--rose);
+    color:#fff;
+    border:none;
+    padding:13px 30px;
+    border-radius:999px;
+    font-family:'Quicksand',sans-serif;
+    font-weight:600;
+    font-size:14px;
+    letter-spacing:0.5px;
+    cursor:pointer;
+    box-shadow:0 10px 20px rgba(201,123,132,0.35);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.3s ease;
+    opacity:0;
+    pointer-events:none;
+  }
+  .next-btn.show{
+    opacity:1;
+    pointer-events:auto;
+  }
+  .next-btn:hover{ transform:translateY(-2px); box-shadow:0 14px 26px rgba(201,123,132,0.45);}
+
+  /* ---------- MIDDLE: interactive touch moment ---------- */
+  #touchScreen{
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    gap:20px;
+    text-align:center;
+  }
+  .touch-label{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:18px;
+    color:#8A7168;
+  }
+  .heart-field{
+    position:relative;
+    width:280px;
+    height:280px;
+  }
+  .tiny-heart{
+    position:absolute;
+    font-size:26px;
+    cursor:pointer;
+    color:var(--blush);
+    transition: transform 0.15s ease, color 0.25s ease;
+    filter: drop-shadow(0 4px 8px rgba(74,53,64,0.08));
+    -webkit-tap-highlight-color: transparent;
+    user-select:none;
+  }
+  .tiny-heart.popped{
+    color: var(--rose);
+    transform: scale(1.4);
+    pointer-events:none;
+  }
+  .touch-progress{
+    font-size:13px;
+    color:#B79A8E;
+    letter-spacing:1px;
+  }
+
+  /* ---------- FINAL SCREEN ---------- */
+  #finalScreen{
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    gap:14px;
+    text-align:center;
+    position:relative;
+  }
+
+  .stars{
+    position:absolute;
+    inset:-40px -20px;
+    pointer-events:none;
+    z-index:0;
+  }
+  .stars span{
+    position:absolute;
+    color:var(--gold);
+    opacity:0;
+    font-size:12px;
+    animation: twinkle 2.4s ease-in-out infinite;
+  }
+  @keyframes twinkle{
+    0%,100%{ opacity:0; transform:scale(0.6);}
+    50%{ opacity:0.9; transform:scale(1.1);}
+  }
+
+  .drawing-wrap{
+    width:230px;
+    opacity:0;
+    transform:scale(0.85);
+    animation: popIn 0.7s cubic-bezier(.34,1.56,.64,1) 0.2s forwards;
+    cursor:pointer;
+    position:relative;
+    z-index:1;
+  }
+  @keyframes popIn{
+    to{opacity:1; transform:scale(1);}
+  }
+  .bear-svg{ transition: transform 0.25s cubic-bezier(.34,1.56,.64,1); }
+  .drawing-wrap.hugged .bear-svg{ transform: scale(1.08) translateY(-4px); }
+
+  .sorry-word{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:30px;
+    color:var(--rose);
+    opacity:0;
+    min-height:38px;
+    z-index:1;
+  }
+  .sorry-word.show{ animation: fadeUp 0.6s ease forwards; }
+  @keyframes fadeUp{
+    from{opacity:0; transform:translateY(10px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  .final-sub{
+    font-size:14px;
+    color:#8A7168;
+    max-width:280px;
+    opacity:0;
+    z-index:1;
+  }
+  .final-sub.show{ animation: fadeUp 0.6s ease forwards; }
+
+  .hint-bear{
+    font-size:11px;
+    color:#C7ADA3;
+    letter-spacing:0.5px;
+    opacity:0;
+    z-index:1;
+  }
+  .hint-bear.show{ animation: fadeUp 0.6s ease forwards; }
+
+  .replay-btn{
+    margin-top:6px;
+    background:none;
+    border:1px solid var(--blush);
+    color:var(--rose);
+    padding:9px 22px;
+    border-radius:999px;
+    font-family:'Quicksand',sans-serif;
+    font-weight:600;
+    font-size:12px;
+    letter-spacing:0.5px;
+    cursor:pointer;
+    opacity:0;
+    z-index:1;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .replay-btn.show{ animation: fadeUp 0.6s ease forwards; }
+  .replay-btn:hover{ background:var(--blush); color:#fff; }
+
+  .confetti-heart{
+    position:absolute;
+    font-size:16px;
+    opacity:0;
+    animation: pop-float 1.8s ease-out forwards;
+    z-index:2;
+  }
+  @keyframes pop-float{
+    0%{ opacity:0; transform:translate(0,0) scale(0.3) rotate(0deg);}
+    15%{opacity:1;}
+    100%{ opacity:0; transform: translate(var(--dx), var(--dy)) scale(1) rotate(var(--rot));}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient" id="ambient"></div>
+<div class="sound-toggle" id="soundToggle" title="toggle sound">🔈</div>
+
+<div class="stage">
+
+  <!-- Screen 1: Envelope -->
+  <div id="envelopeScreen">
+    <div class="envelope" id="envelope">
+      <div class="letter-peek"></div>
+      <div class="envelope-body"></div>
+      <div class="envelope-flap"></div>
+      <div class="heart-lock" id="heartLock">
+        <svg viewBox="0 0 40 40">
+          <circle class="lock-ring-bg" cx="20" cy="20" r="16"/>
+          <circle class="lock-ring-progress" id="lockRing" cx="20" cy="20" r="16"/>
+        </svg>
+        <svg class="lock-heart" viewBox="0 0 32 32" style="position:absolute; top:11px; left:11px; width:18px; height:18px;">
+          <path d="M16 27 C16 27 3 18.5 3 10.5 C3 5.8 6.8 3 10.3 3 C13 3 15 4.6 16 6.7 C17 4.6 19 3 21.7 3 C25.2 3 29 5.8 29 10.5 C29 18.5 16 27 16 27 Z" fill="#C97B84"/>
+        </svg>
+      </div>
+    </div>
+    <div class="envelope-label">a little something for you</div>
+    <div class="tap-hint" id="tapHint">hold the heart to open</div>
+  </div>
+
+  <!-- Screen 2: Letter -->
+  <div id="letterScreen">
+    <div class="letter-card">
+      <p class="letter-text" id="letterText"></p>
+    </div>
+    <button class="next-btn" id="nextBtn">for you ↓</button>
+  </div>
+
+  <!-- Screen 2.5: interactive touch moment -->
+  <div id="touchScreen">
+    <div class="touch-label">pop a few hearts before you go on</div>
+    <div class="heart-field" id="heartField"></div>
+    <div class="touch-progress" id="touchProgress">0 / 6</div>
+  </div>
+
+  <!-- Screen 3: Final cute drawing -->
+  <div id="finalScreen">
+    <div class="stars" id="stars"></div>
+    <div class="drawing-wrap" id="drawingWrap">
+      <svg class="bear-svg" viewBox="0 0 240 240" width="100%">
+        <ellipse cx="120" cy="205" rx="55" ry="8" fill="#EAD7CE" opacity="0.6"/>
+        <ellipse cx="120" cy="150" rx="52" ry="46" fill="#E7B98C"/>
+        <circle cx="82" cy="95" r="18" fill="#E7B98C"/>
+        <circle cx="158" cy="95" r="18" fill="#E7B98C"/>
+        <circle cx="82" cy="95" r="9" fill="#D89A68"/>
+        <circle cx="158" cy="95" r="9" fill="#D89A68"/>
+        <circle cx="120" cy="120" r="46" fill="#F0CFA2"/>
+        <ellipse cx="120" cy="132" rx="20" ry="15" fill="#FBEBD6"/>
+        <ellipse cx="120" cy="126" rx="6" ry="4.5" fill="#6B4A3D"/>
+        <path d="M120 130 Q120 138 112 138" stroke="#6B4A3D" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M120 130 Q120 138 128 138" stroke="#6B4A3D" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M98 112 Q103 106 108 112" stroke="#4A3540" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path d="M132 112 Q137 106 142 112" stroke="#4A3540" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <ellipse cx="96" cy="126" rx="7" ry="4" fill="#E9989E" opacity="0.55"/>
+        <ellipse cx="144" cy="126" rx="7" ry="4" fill="#E9989E" opacity="0.55"/>
+        <path d="M78 158 Q60 150 66 175 Q72 192 100 186" fill="#E7B98C"/>
+        <path d="M162 158 Q180 150 174 175 Q168 192 140 186" fill="#E7B98C"/>
+        <path d="M120 168 C120 168 104 158 104 147 C104 140 109 136 114 136 C117 136 119.5 137.6 120 140 C120.5 137.6 123 136 126 136 C131 136 136 140 136 147 C136 158 120 168 120 168 Z" fill="#C97B84"/>
+        <rect x="60" y="196" width="120" height="26" rx="13" fill="#C97B84"/>
+        <text x="120" y="214" text-anchor="middle" font-family="Cormorant Garamond, serif" font-style="italic" font-size="16" fill="#fff">sorry, love</text>
+      </svg>
+    </div>
+    <div class="sorry-word" id="sorryWord"></div>
+    <div class="final-sub" id="finalSub">thank you for hearing me. I'll remember this one, always.</div>
+    <div class="hint-bear" id="hintBear">(tap the bear for a hug)</div>
+    <button class="replay-btn" id="replayBtn">read it again</button>
+  </div>
+
+</div>
+
+<script>
+  /* ---------------- sound engine (synthesized, no files) ---------------- */
+  let audioCtx = null;
+  let soundOn = false;
+  function ensureCtx(){
+    if(!audioCtx){ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function chime(freqs, dur=0.5, type='sine', gain=0.06, stagger=0.06){
+    if(!soundOn) return;
+    ensureCtx();
+    const now = audioCtx.currentTime;
+    freqs.forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = f;
+      g.gain.setValueAtTime(0, now + i*stagger);
+      g.gain.linearRampToValueAtTime(gain, now + i*stagger + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i*stagger + dur);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now + i*stagger);
+      osc.stop(now + i*stagger + dur + 0.05);
+    });
+  }
+  function softPop(){ chime([740], 0.18, 'sine', 0.05, 0); }
+  function unlockChime(){ chime([523.25, 659.25, 783.99], 0.7, 'sine', 0.07); }
+  function letterChime(){ chime([440, 554.37, 659.25], 0.9, 'triangle', 0.045); }
+  function finaleChime(){ chime([392, 523.25, 659.25, 783.99], 1.1, 'sine', 0.06, 0.09); }
+  function hugChime(){ chime([587.33, 698.46], 0.35, 'sine', 0.06, 0.05); }
+
+  const soundToggle = document.getElementById('soundToggle');
+  soundToggle.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundToggle.textContent = soundOn ? '🔊' : '🔈';
+    if(soundOn){ ensureCtx(); chime([659.25], 0.25, 'sine', 0.05, 0); }
+  });
+
+  /* ---------------- ambient floating hearts ---------------- */
+  const ambient = document.getElementById('ambient');
+  const symbols = ['♡','❀','✿'];
+  for(let i=0;i<14;i++){
+    const s = document.createElement('span');
+    s.textContent = symbols[Math.floor(Math.random()*symbols.length)];
+    s.style.left = Math.random()*100+'%';
+    s.style.fontSize = (10+Math.random()*14)+'px';
+    s.style.animationDuration = (10+Math.random()*10)+'s';
+    s.style.animationDelay = (Math.random()*10)+'s';
+    ambient.appendChild(s);
+  }
+
+  /* ---------------- screens ---------------- */
+  const envelope = document.getElementById('envelope');
+  const envelopeScreen = document.getElementById('envelopeScreen');
+  const letterScreen = document.getElementById('letterScreen');
+  const touchScreen = document.getElementById('touchScreen');
+  const finalScreen = document.getElementById('finalScreen');
+  const nextBtn = document.getElementById('nextBtn');
+  const tapHint = document.getElementById('tapHint');
+
+  /* ---------------- hold-to-open heart lock ---------------- */
+  const heartLock = document.getElementById('heartLock');
+  const lockRing = document.getElementById('lockRing');
+  const HOLD_MS = 1100;
+  const RING_LEN = 100.5;
+  let holdTimer = null, holdStart = null, holding = false, opened = false;
+
+  function setRing(progress){
+    lockRing.style.transition = 'none';
+    lockRing.style.strokeDashoffset = RING_LEN - (RING_LEN*progress);
+  }
+
+  function startHold(e){
+    if(opened) return;
+    e.preventDefault();
+    holding = true;
+    holdStart = Date.now();
+    heartLock.classList.add('filling');
+    lockRing.style.transition = `stroke-dashoffset ${HOLD_MS}ms linear`;
+    lockRing.style.strokeDashoffset = 0;
+    tapHint.style.opacity = '0';
+    ensureCtx();
+    holdTimer = setTimeout(finishOpen, HOLD_MS);
+  }
+  function cancelHold(){
+    if(opened || !holding) return;
+    holding = false;
+    clearTimeout(holdTimer);
+    heartLock.classList.remove('filling');
+    const elapsed = Date.now() - holdStart;
+    const progress = Math.min(elapsed / HOLD_MS, 1);
+    setRing(progress);
+    lockRing.style.transition = 'stroke-dashoffset 0.4s ease';
+    lockRing.style.strokeDashoffset = RING_LEN;
+    tapHint.style.opacity = '1';
+  }
+  function finishOpen(){
+    if(opened) return;
+    opened = true;
+    holding = false;
+    unlockChime();
+    envelope.classList.add('open');
+    setTimeout(() => {
+      envelopeScreen.style.display = 'none';
+      letterScreen.style.display = 'flex';
+      typeLetter();
+    }, 750);
+  }
+  heartLock.addEventListener('mousedown', startHold);
+  heartLock.addEventListener('touchstart', startHold, {passive:false});
+  heartLock.addEventListener('mouseup', cancelHold);
+  heartLock.addEventListener('mouseleave', cancelHold);
+  heartLock.addEventListener('touchend', cancelHold);
+  heartLock.addEventListener('touchcancel', cancelHold);
+
+  /* ---------------- letter word-by-word reveal ---------------- */
+  const letterEl = document.getElementById('letterText');
+  const messageHTML = "I'm sorry I forgot about <span class=\"accent\">the house</span> — about the story of how you sold it to clear those debts. That was a real part of your life, and it deserved to stay with me. I don't want to be someone who lets pieces of your history slip away. I'm listening now, and I want to remember, this time and always.";
+
+  function typeLetter(){
+    // split preserving the <span> tag as one chunk
+    const parts = messageHTML.split(/(<span[^>]*>.*?<\/span>)/g).filter(Boolean);
+    let words = [];
+    parts.forEach(part => {
+      if(part.startsWith('<span')){
+        words.push(part);
+      } else {
+        part.split(' ').filter(Boolean).forEach(w => words.push(w));
+      }
+    });
+    letterEl.innerHTML = '';
+    let delay = 0;
+    words.forEach((w, i) => {
+      const wrap = document.createElement('span');
+      wrap.className = 'word';
+      wrap.style.animationDelay = delay + 's';
+      wrap.innerHTML = w;
+      letterEl.appendChild(wrap);
+      delay += 0.09;
+      if(i % 5 === 0) setTimeout(() => { if(soundOn) softPop(); }, delay*1000);
+    });
+    setTimeout(() => {
+      letterChime();
+      nextBtn.classList.add('show');
+    }, delay*1000 + 300);
+  }
+
+  nextBtn.addEventListener('click', () => {
+    letterScreen.style.display = 'none';
+    touchScreen.style.display = 'flex';
+    setupHeartField();
+  });
+
+  /* ---------------- interactive touch moment: pop hearts ---------------- */
+  const heartField = document.getElementById('heartField');
+  const touchProgress = document.getElementById('touchProgress');
+  const TOTAL_HEARTS = 6;
+  let poppedCount = 0;
+
+  function setupHeartField(){
+    heartField.innerHTML = '';
+    poppedCount = 0;
+    touchProgress.textContent = `0 / ${TOTAL_HEARTS}`;
+    const positions = [
+      {x:20, y:30},{x:70, y:15},{x:75, y:60},
+      {x:30, y:75},{x:50, y:45},{x:12, y:58}
+    ];
+    positions.forEach((pos, i) => {
+      const h = document.createElement('div');
+      h.className = 'tiny-heart';
+      h.textContent = '♡';
+      h.style.left = pos.x + '%';
+      h.style.top = pos.y + '%';
+      h.addEventListener('click', () => popHeart(h), {once:true});
+      heartField.appendChild(h);
+    });
+  }
+
+  function popHeart(el){
+    el.classList.add('popped');
+    el.textContent = '♥';
+    poppedCount++;
+    softPop();
+    touchProgress.textContent = `${poppedCount} / ${TOTAL_HEARTS}`;
+    if(poppedCount >= TOTAL_HEARTS){
+      setTimeout(goToFinal, 500);
+    }
+  }
+
+  /* ---------------- final screen ---------------- */
+  const drawingWrap = document.getElementById('drawingWrap');
+  const sorryWord = document.getElementById('sorryWord');
+  const finalSub = document.getElementById('finalSub');
+  const hintBear = document.getElementById('hintBear');
+  const replayBtn = document.getElementById('replayBtn');
+  const starsEl = document.getElementById('stars');
+
+  function makeStars(){
+    starsEl.innerHTML = '';
+    const glyphs = ['✦','✧','⋆'];
+    for(let i=0;i<10;i++){
+      const s = document.createElement('span');
+      s.textContent = glyphs[Math.floor(Math.random()*glyphs.length)];
+      s.style.left = Math.random()*100+'%';
+      s.style.top = Math.random()*100+'%';
+      s.style.animationDelay = (Math.random()*2.4)+'s';
+      s.style.fontSize = (10+Math.random()*10)+'px';
+      starsEl.appendChild(s);
+    }
+  }
+
+  function goToFinal(){
+    touchScreen.style.display = 'none';
+    finalScreen.style.display = 'flex';
+    makeStars();
+    finaleChime();
+    burstConfetti(20);
+    setTimeout(() => sorryWord.classList.add('show'), 150);
+    setTimeout(() => { sorryWord.textContent = ''; typewriteInto(sorryWord, 'always yours'); }, 200);
+    setTimeout(() => finalSub.classList.add('show'), 1200);
+    setTimeout(() => hintBear.classList.add('show'), 1700);
+    setTimeout(() => replayBtn.classList.add('show'), 2100);
+  }
+
+  function typewriteInto(el, text){
+    let i = 0;
+    const iv = setInterval(() => {
+      el.textContent = text.slice(0, i+1);
+      i++;
+      if(i >= text.length) clearInterval(iv);
+    }, 45);
+  }
+
+  function burstConfetti(n){
+    const colors = ['♡','❀','✿','♥'];
+    for(let i=0;i<n;i++){
+      const c = document.createElement('span');
+      c.className = 'confetti-heart';
+      c.textContent = colors[Math.floor(Math.random()*colors.length)];
+      c.style.left = '50%';
+      c.style.top = '10px';
+      c.style.color = i % 2 === 0 ? '#C97B84' : '#D8A857';
+      const dx = (Math.random()-0.5)*260;
+      const dy = -(Math.random()*180+40);
+      const rot = (Math.random()-0.5)*180;
+      c.style.setProperty('--dx', dx+'px');
+      c.style.setProperty('--dy', dy+'px');
+      c.style.setProperty('--rot', rot+'deg');
+      c.style.animationDelay = (Math.random()*0.3)+'s';
+      finalScreen.appendChild(c);
+      setTimeout(() => c.remove(), 2200);
+    }
+  }
+
+  drawingWrap.addEventListener('click', () => {
+    drawingWrap.classList.add('hugged');
+    hugChime();
+    burstConfetti(8);
+    setTimeout(() => drawingWrap.classList.remove('hugged'), 250);
+  });
+
+  replayBtn.addEventListener('click', () => {
+    finalScreen.style.display = 'none';
+    sorryWord.classList.remove('show');
+    finalSub.classList.remove('show');
+    hintBear.classList.remove('show');
+    replayBtn.classList.remove('show');
+    letterScreen.style.display = 'flex';
+    nextBtn.classList.remove('show');
+    typeLetter();
+  });
+</script>
+
+</body>
+</html>
